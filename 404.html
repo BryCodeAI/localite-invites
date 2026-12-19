@@ -24,9 +24,10 @@
     <script>
       const playPackage = 'com.localitylocalite.app';
       const appStoreUrl = 'https://apps.apple.com/us/app/localit%C3%A9/id6773537790';
-      const match = window.location.pathname.match(/^\/invite\/(group|friend)\/([^/]+)\/?$/);
+      const match = window.location.pathname.match(/^\/invite\/(group|friend|live)\/([^/]+)\/?$/);
       const inviteType = match?.[1] || '';
-      const token = match?.[2] ? decodeURIComponent(match[2]) : '';
+      let token = '';
+      try { token = match?.[2] ? decodeURIComponent(match[2]) : ''; } catch {}
       const title = document.getElementById('title');
       const message = document.getElementById('message');
       const openApp = document.getElementById('open-app');
@@ -36,10 +37,25 @@
         message.textContent = 'This Localité invitation is invalid.';
       } else {
         const isGroup = inviteType === 'group';
-        title.textContent = isGroup ? 'Join a Localité group' : 'Add a friend on Localité';
+        const isLive = inviteType === 'live';
+        title.textContent = isLive ? 'Join a live meetup on Localité' : isGroup ? 'Join a Localité group' : 'Add a friend on Localité';
         const appUrl = `localityspike://invite/${inviteType}/${encodeURIComponent(token)}`;
 
-        if (/Android/i.test(navigator.userAgent)) {
+        if (isLive && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+          openApp.classList.remove('hidden');
+          install.classList.remove('hidden');
+          message.textContent = 'Open the meetup in Localité. If the app is missing or out of date, get the latest version and reopen this link.';
+          openApp.addEventListener('click', () => window.location.assign(appUrl));
+          install.addEventListener('click', async () => {
+            if (/Android/i.test(navigator.userAgent)) {
+              const referrer = encodeURIComponent(`live_invite_token=${encodeURIComponent(token)}`);
+              window.location.assign(`https://play.google.com/store/apps/details?id=${playPackage}&referrer=${referrer}`);
+              return;
+            }
+            try { await navigator.clipboard.writeText(window.location.href); } catch {}
+            window.location.assign(appStoreUrl);
+          });
+        } else if (/Android/i.test(navigator.userAgent)) {
           // Android App Links should open the installed app before this page is shown.
           // If the browser page is reached, try the existing custom scheme first,
           // then fall back to Google Play.
